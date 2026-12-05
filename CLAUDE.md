@@ -38,6 +38,9 @@ CISA KEV(실제 악용 확인 취약점)를 수집해 인프라 영역별로 보
 - `node_modules`, `.next`는 운영체제별 파일이라 공유하지 않는다. PC를 옮기거나 `package-lock.json`이 바뀌면 그 PC에서 `npm ci`를 다시 실행한다.
 - `.env.local`은 Git에 올리지 않으므로 PC마다 따로 둔다. 비밀값이 바뀌면 두 PC 모두 고친다.
 - 줄바꿈은 `.gitattributes`로 LF로 통일한다.
+- 비밀값(Supabase secret 키, `CRON_SECRET`, `ANTHROPIC_API_KEY`)은 `.env.local`에만 둔다. 출력할 때는 앞 몇 글자만 보이게 가리고, 커밋하지 않는다.
+- Supabase 앞단 WAF가 공격 코드가 든 CVE 원문을 막을 수 있다. `lib/sync.ts`에서 한 건씩 재시도하는 방식으로 처리한다 (`WORKLOG.md` 6.3).
+- `next dev`를 실행하면 `AGENTS.md`의 Next.js 안내 블록이 다시 생성된다. 지우지 말고 그대로 둔다.
 
 ### Mac
 
@@ -50,6 +53,3 @@ CISA KEV(실제 악용 확인 취약점)를 수집해 인프라 영역별로 보
 - Node는 nodejs.org의 22.x LTS `.msi`로 설치한다.
 - 이 저장소에서는 `git config core.fileMode false`, `git config core.autocrlf input`을 설정해 둔다.
 - 셸 명령이 Mac과 다르다. 예: `rm -rf` 대신 `Remove-Item -Recurse -Force`, `cp` 대신 `Copy-Item`. README의 `openssl` 명령이 없으면 다른 방법으로 긴 임의 문자열을 만든다.
-- 비밀값(Supabase secret 키, `CRON_SECRET`, `ANTHROPIC_API_KEY`)은 `.env.local`에만 둔다. 출력할 때는 앞 몇 글자만 보이게 가리고, 커밋하지 않는다.
-- Supabase 앞단 WAF가 공격 코드가 든 CVE 원문을 막을 수 있다. `lib/sync.ts`에서 한 건씩 재시도하는 방식으로 처리한다 (`WORKLOG.md` 6.3).
-- `next dev`를 실행하면 `AGENTS.md`의 Next.js 안내 블록이 다시 생성된다. 지우지 말고 그대로 둔다.
