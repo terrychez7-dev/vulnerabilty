@@ -1,6 +1,6 @@
 # 작업 기록: KEV 인프라 취약점 대시보드
 
-- 작성일: 2026-10-15 (최종 수정 2026-10-16, 6장 추가)
+- 작성일: 2026-10-15 (최종 수정 2026-12-18, 8장 추가)
 - 기준 문서: `PRD.md` (v1.1)
 - 프로젝트 경로: `/Users/teslla/Desktop/CLAUDE/a/kev-dashboard-vercel`
 - 원격 저장소: https://github.com/terrychez7-dev/vulnerabilty (push 완료)
@@ -276,3 +276,75 @@ Supabase `sync_runs`를 읽기 키로 조회해 확인했다.
   - 운영 `/api/sync`: 토큰 없이 호출하면 `401`
 - `vulnerabilty`는 배포된 주소가 없어 접속으로는 확인할 수 없다. 다음 push의 GitHub 커밋 상태에 Vercel 항목이 운영 하나만 남으면 정리가 끝난 것이다.
 - 확인 완료: 다음 push(`501167a`)의 GitHub 커밋 상태는 `success`였다. Vercel 항목은 운영 `vulnerabilty-z4ua` 하나뿐이었다. 두 중복 프로젝트가 모두 정리됐다.
+
+## 8. 2026-12-18 작업: v2 (KEV + KISA 병합)
+
+### 8.1 결정
+
+- 모바일 Claude와 논의한 "KISA CVE 정보 병합"을 v2로 진행하기로 했다. 범위는 KEV 항목에 KISA 공지를 표시하는 것(1단계)과 KISA에만 있는 항목까지 보여 주는 것(2단계)이다.
+- v1과 v2를 따로 호출·관리하기 위해 한 앱 안에서 경로를 나누는 방식을 골랐다. v1은 `/`·`/api/sync`, v2는 `/v2`·`/api/v2/sync`를 쓴다. 같은 Supabase를 쓰되 v2 테이블만 추가했다. 요구사항은 `PRD-v2.md`에 정리했다.
+- v1은 `v1.0.0` 태그로 고정했고, 개발은 `v2` 브랜치에서 했다.
+
+### 8.2 KISA 데이터 확인
+
+| 항목 | 결과 |
+|---|---|
+| 공식 RSS `knvd.krcert.or.kr/rss/security/notice` | 정상. 최근 10건(약 3일치)만 제공 |
+| 포털 내부 목록 API `POST /api/core/pu/view/vuln-notice/get` | 공지 본문 전체를 주고 페이지 이동이 된다. 전체 3,218건. 공식 문서는 없다. |
+| 목록 API 속도 | 5건 14초, 10건 33초, 20건 70초. 공지 1건에 약 3초 |
+| 공지일 | 목록 API에는 날짜 필드가 없다. 공지 ID(ObjectId) 앞 8자리가 등록 시각이고 RSS `pubDate`와 일치했다. |
+| RSS와 목록 API 본문 | 같은 공지 4건의 해시(공백 정규화)가 모두 같았다. |
+| RSS 10건과 KEV 대조 | CVE 35개 중 KEV에 있는 것은 5개 |
+
+### 8.3 구현
+
+| 파일 | 내용 |
+|---|---|
+| `supabase/migrations/002_v2_kisa.sql` | `kisa_notices`, `kisa_notice_cves`, `kisa_cve_enrichment`, `kisa_sync_runs`, 뷰 `kisa_notice_cve_v`, `kisa_notice_stats_v`. RLS는 v1과 같다. |
+| `lib/v2/kisa.ts` | 수집·파싱. 매일은 RSS 먼저, 저장된 최신 공지와 RSS 사이에 빈 구간이 있을 때만 목록 API(10건/페이지). CVE·벤더·제품명 추출, CISA 재공유 판별 |
+| `lib/v2/areas-kr.ts` | 국내 제품 영역 규칙. 안 맞으면 v1 규칙으로 넘긴다. `lib/areas.ts`는 고치지 않았다. |
+| `lib/v2/sync.ts` | 신규·변경 공지 저장, 공지-CVE 연결, KEV에 없는 CVE 보강, WAF 대비 한 건씩 재시도, `kisa_sync_runs` 기록 |
+| `lib/v2/merge.ts` | KEV 행(CVE 단위)과 KISA 행(공지 단위) 병합, 우선순위(최우선/높음/보통) |
+| `app/v2/page.tsx`, `components/v2/DashboardV2.tsx`, `app/v2/v2.css` | v2 화면 |
+| `app/api/v2/sync/route.ts` | v2 동기화 API. v1과 같은 `CRON_SECRET` 인증 |
+| `app/api/v2/notice/route.ts` | 공지 본문과 CVE 상세를 공지를 열 때만 받는 API (인증 없음, 공개 정보) |
+| `scripts/v2-backfill.ts`, `scripts/v2-check.ts` | `npm run v2:backfill`, `npm run v2:check` |
+| `vercel.json` | Cron `/api/v2/sync` `30 23 * * *` 추가 |
+
+설계 중 바꾼 점:
+
+- 목록 API가 느려서 매일 수집을 RSS 우선으로 바꿨다. 처음에는 목록 API를 1차로 쓰려 했다.
+- 공지 하나에 CVE가 많게는 1,417개(MS 10월 정기 공지)여서 KISA 행을 CVE 단위가 아니라 공지 단위로 뒀다.
+- 365일치 본문이 합계 160만 자여서, 목록에는 공지별 집계(뷰)만 보내고 본문과 CVE 목록은 `/api/v2/notice`로 필요할 때 받게 했다.
+- 목록은 우선순위 → 최신 날짜 → CVSS 순으로 정렬한다.
+- 백필 중에 보강 "대기" 건수가 회당 상한으로 잘린 뒤에 세어져 0으로 나오는 버그를 찾아 고쳤다.
+
+### 8.4 백필 결과 (Supabase)
+
+| 항목 | 값 |
+|---|---|
+| 공지 (최근 365일, 2025-12-18 이후) | 487건 (목록 API 49페이지) |
+| CVE 없는 공지 | 19건 |
+| CISA 재공유 공지 | 150건 |
+| 공지에 나온 CVE (중복 제외) | 8,817개. 그중 KEV에 있는 것 383개 |
+| KEV에 없는 CVE 보강 (최근 180일 공지) | 7,142건: ok 7,095, not_found 9, error 38 (6시간 뒤 자동 재시도) |
+| WAF 차단 | 0건 |
+
+영역 분포: 웹·업무 애플리케이션 264(CISA 재공유 150건 포함), 미들웨어 78, 서버 OS 51, 네트워크 50, 보안 솔루션 21, 단말 10, 백업 8, 운영 도구 5. 재공유를 빼도 웹·업무 애플리케이션(미분류)이 약 3분의 1이라 국내 제품 규칙을 더 보완할 여지가 있다.
+
+### 8.5 검증
+
+| 항목 | 결과 |
+|---|---|
+| 타입 검사, 프로덕션 빌드 | 통과 |
+| `npm run v2:check` | 목록 API 5건, RSS 10건 파싱 정상. 벤더·제품·영역·CISA 재공유 표시 확인 |
+| 병합 로직 (합성 데이터) | CISA 재공유는 최우선에서 빠짐, CVE가 모두 KEV에 있는 공지는 KISA 행을 만들지 않음, 기간 밖 KEV 항목이 기간 안 KISA 공지로 올라옴 |
+| 로컬 `/v2` (30일) | `200`, 0.35~0.54초. 최우선 27, 높음 47, 보통 45 |
+| 로컬 `/v2?days=365` | `200`, 0.97초, 1.6MB |
+| 로컬 `/` (v1) | `200`. 변화 없음 |
+| `/api/v2/notice` | 정상 `200` 0.13초, 잘못된 ID `400` |
+| `/api/v2/sync` | 토큰 없이 `401`. 토큰으로 수동 실행 `200`, RSS만으로 1.4초, `ok` (`kisa_sync_runs` id 9) |
+| 빈 구간 채우기 | 최신 공지를 6일 전으로 가정하자 RSS 10건 + 목록 API 2페이지로 채움 (`rss+api`) |
+
+- 화면은 HTML 응답으로만 확인했다. 브라우저에서 직접 보지는 않았다.
+- Vercel 미리보기·운영 배포는 아직이다.

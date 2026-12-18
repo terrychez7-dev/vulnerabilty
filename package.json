@@ -8,7 +8,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "backfill": "node --env-file=.env.local --import tsx scripts/backfill.ts",
-    "area-report": "node --import tsx scripts/area-report.ts"
+    "area-report": "node --import tsx scripts/area-report.ts",
+    "v2:backfill": "node --env-file=.env.local --import tsx scripts/v2-backfill.ts",
+    "v2:check": "node --import tsx scripts/v2-check.ts"
   },
   "engines": {
     "node": ">=20.9.0"
