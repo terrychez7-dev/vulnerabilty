@@ -111,7 +111,7 @@ export default function DashboardV2({ items, days, since, initialArea, initialSr
   const go = (d: number) => router.push(`/v2?days=${d}&area=${area}&src=${src}`);
 
   return (
-    <main className="wrap">
+    <main className="wrap wide">
       <header>
         <p className="ver">
           v2 · KEV + KISA <a href="/">v1 화면(KEV만) 보기</a>
@@ -121,7 +121,7 @@ export default function DashboardV2({ items, days, since, initialArea, initialSr
           최근 {days}일({since} 이후) CISA KEV 신규 등재와 KISA 보안공지 기준
           {sync.kev?.finished_at ? `, KEV 동기화 ${new Date(sync.kev.finished_at).toLocaleString("ko-KR")}` : ""}
           {sync.kisa?.finished_at ? `, KISA 동기화 ${new Date(sync.kisa.finished_at).toLocaleString("ko-KR")}` : ", KISA 동기화 기록 없음"}
-          {sync.kisa?.source === "rss" ? " (RSS 대체 수집)" : ""}
+          {sync.kisa?.status === "partial" ? " (일부 공지 누락 가능)" : ""}
         </p>
         <p className="take">
           {scopeName}에서 실제 악용이 확인된(KEV) 항목은 {fmt.format(kpi.kev)}건이고, 그중 KISA도 공지한 <b>최우선</b> 항목은{" "}
@@ -173,81 +173,23 @@ export default function DashboardV2({ items, days, since, initialArea, initialSr
         <Tile label="KEV 조치기한 경과" value={kpi.overdue} note="CISA 조치기한이 오늘 기준으로 지난 건" tone={kpi.overdue ? "bad" : ""} />
       </section>
 
-      <section className="card">
-        <h2>통합 목록</h2>
-        <p className="note">
-          최우선(KEV + KISA) → 높음(KEV만) → 보통(KISA만) 순으로, 같은 등급 안에서는 최신순으로 정렬합니다. KISA가 CISA 발표를 옮겨 실은 공지는 국내 독자 공지로 세지 않습니다.
-          KISA 행은 공지 하나가 한 행입니다.
-        </p>
-        <div className="tools">
-          <input type="search" placeholder="CVE, 제품, 공지 제목 검색" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          <span className="mut small">{fmt.format(shown.length)}건</span>
-        </div>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>우선순위</th>
-                <th>출처</th>
-                <th>CVE / 공지</th>
-                <th>제품</th>
-                <th>내용</th>
-                <th className="r">CVSS</th>
-                {area === "all" && <th>영역</th>}
-                <th>날짜</th>
-                <th>상태</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const on = currentKey === r.key;
-                const due = r.kev ? dueInfo(r.kev.due_date, today) : null;
-                return (
-                  <tr
-                    key={r.key}
-                    className={on ? "on" : ""}
-                    tabIndex={0}
-                    aria-selected={on}
-                    onClick={() => setSelected(r.key)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelected(r.key);
-                      }
-                    }}
-                  >
-                    <td className="nw"><span className={`pri p${r.priority}`}>{PRIORITY_NAME[r.priority]}</span></td>
-                    <td className="nw"><Sources item={r} /></td>
-                    <td className="id">{r.kind === "kev" ? r.key : `KISA ${r.notices[0].idx ?? ""}`}</td>
-                    <td>{[r.vendor, r.product].filter(Boolean).join(" ") || "—"}</td>
-                    <td>{r.title}</td>
-                    <td className={`r ${sevTone(r.cvss)}`}>{r.cvss ?? "—"}</td>
-                    {area === "all" && <td className="nw">{areaName[r.area] ?? r.area}</td>}
-                    <td className="nw">{r.date}</td>
-                    <td className={`nw ${due?.tone ?? "mut"}`}>
-                      {due ? due.text : r.cveCount ? `CVE ${fmt.format(r.cveCount)}개` : "CVE 없음"}
-                    </td>
-                  </tr>
-                );
-              })}
-              {!shown.length && (
-                <tr>
-                  <td colSpan={area === "all" ? 9 : 8} className="mut">
-                    조건에 맞는 항목이 없습니다. 기간을 늘리거나 출처·영역을 바꿔 보세요.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {current && (current.kind === "kev" ? <KevDetail it={current} today={today} areaName={areaName[current.area] ?? current.area} /> : <KisaDetail it={current} areaName={areaName[current.area] ?? current.area} />)}
-
-      <section className="card">
-        <h2>인프라 영역별 건수</h2>
+      <details className="card fold">
+        <summary>
+          <h2>인프라 영역별 건수</h2>
+          <span className="mut small">
+            {areaCounts.length}개 영역 · 지금 보는 영역: {scopeName}
+          </span>
+        </summary>
         <p className="note">같은 기간 통합 목록을 영역별로 셌습니다. 진한 막대는 KEV, 옅은 막대는 KISA 공지만입니다. 막대를 누르면 그 영역으로 바뀝니다.</p>
         <div className="bars">
+          <button className={`bar ${area === "all" ? "on" : ""}`} onClick={() => { setArea("all"); setSelected(null); }}>
+            <span className="t">전체 인프라</span>
+            <span className="track">
+              <span>
+                KEV {fmt.format(items.filter((r) => r.kind === "kev").length)} · KISA {fmt.format(items.filter((r) => r.kind === "kisa").length)}
+              </span>
+            </span>
+          </button>
           {areaCounts.map(([k, c]) => (
             <button key={k} className={`bar ${k === area ? "on" : ""}`} onClick={() => { setArea(k); setSelected(null); }}>
               <span className="t">{areaName[k] ?? k}</span>
@@ -261,7 +203,97 @@ export default function DashboardV2({ items, days, since, initialArea, initialSr
             </button>
           ))}
         </div>
-      </section>
+      </details>
+
+      <div className="split">
+        <section className="card list">
+          <h2>통합 목록</h2>
+          <p className="note">
+            최우선(KEV + KISA) → 높음(KEV만) → 보통(KISA만) 순, 같은 등급은 최신순입니다. KISA가 CISA 발표를 옮겨 실은 공지는 국내 독자 공지로 세지 않습니다.
+            KISA 행은 공지 하나가 한 행입니다. 행을 누르면 오른쪽에 상세가 열립니다.
+          </p>
+          <div className="tools">
+            <input type="search" placeholder="CVE, 제품, 공지 제목 검색" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} />
+            <span className="mut small">{fmt.format(shown.length)}건</span>
+          </div>
+          <div className="scroll list-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>우선순위</th>
+                  <th>CVE / 공지</th>
+                  <th>내용</th>
+                  <th className="r">CVSS</th>
+                  <th>날짜</th>
+                  <th>상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const on = currentKey === r.key;
+                  const due = r.kev ? dueInfo(r.kev.due_date, today) : null;
+                  const product = [r.vendor, r.product].filter(Boolean).join(" ");
+                  return (
+                    <tr
+                      key={r.key}
+                      className={on ? "on" : ""}
+                      tabIndex={0}
+                      aria-selected={on}
+                      onClick={() => setSelected(r.key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelected(r.key);
+                        }
+                      }}
+                    >
+                      <td className="nw">
+                        <span className={`pri p${r.priority}`}>{PRIORITY_NAME[r.priority]}</span>
+                        <span className="cell-sub"><Sources item={r} /></span>
+                      </td>
+                      <td className="id">{r.kind === "kev" ? r.key : `KISA ${r.notices[0].idx ?? ""}`}</td>
+                      <td>
+                        <span className="ttl" title={r.title}>{r.title}</span>
+                        <span className="cell-sub">
+                          {product || "—"}
+                          {area === "all" ? ` · ${areaName[r.area] ?? r.area}` : ""}
+                        </span>
+                      </td>
+                      <td className={`r ${sevTone(r.cvss)}`}>{r.cvss ?? "—"}</td>
+                      <td className="nw">{r.date}</td>
+                      <td className={`nw ${due?.tone ?? "mut"}`}>
+                        {due ? due.text : r.cveCount ? `CVE ${fmt.format(r.cveCount)}개` : "CVE 없음"}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!shown.length && (
+                  <tr>
+                    <td colSpan={6} className="mut">
+                      조건에 맞는 항목이 없습니다. 기간을 늘리거나 출처·영역을 바꿔 보세요.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* key로 항목이 바뀔 때마다 상세 패널의 스크롤을 맨 위로 되돌립니다. */}
+        <div className="side" key={currentKey ?? "none"}>
+          {current ? (
+            current.kind === "kev" ? (
+              <KevDetail it={current} today={today} areaName={areaName[current.area] ?? current.area} />
+            ) : (
+              <KisaDetail it={current} areaName={areaName[current.area] ?? current.area} />
+            )
+          ) : (
+            <section className="card">
+              <p className="mut">왼쪽 목록에서 항목을 선택하세요.</p>
+            </section>
+          )}
+        </div>
+      </div>
 
       <footer>
         출처: CISA Known Exploited Vulnerabilities 카탈로그, KISA 보안취약점 정보포털(KNVD) 보안공지, CVE 공식 레코드(CVEProject/cvelistV5).
