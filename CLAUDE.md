@@ -24,6 +24,7 @@ CISA KEV(실제 악용 확인 취약점)를 수집해 인프라 영역별로 보
 
 - 운영 주소: https://vulnerabilty-z4ua.vercel.app/
 - GitHub: https://github.com/terrychez7-dev/vulnerabilty (`main`에 push하면 Vercel이 자동 배포)
+- Vercel 함수 리전: `vercel.json`의 `regions`로 서울(`icn1`)에 고정했다. Supabase(서울)와 같은 지역이다.
 - Vercel Cron: `vercel.json`의 `0 23 * * *`(UTC) = 매일 08:00 KST(v1), `30 23 * * *`(v2). Hobby 플랜이라 둘 다 08:00~08:59 KST 사이에 실행된다. 대시보드에서는 편집할 수 없고 `vercel.json`으로만 바꾼다.
 - 동기화 이력은 Supabase `sync_runs`(v1), `kisa_sync_runs`(v2) 테이블에 있다. `trigger` 값은 `cron` / `manual` / `backfill`이다.
 
