@@ -88,7 +88,7 @@
 - [x] KISA 공지 수집 (RSS 먼저, 빈 구간만 목록 API), `/api/v2/sync`, Cron `30 23 * * *`
 - [x] 로컬 백필: 최근 365일 공지 487건, KEV에 없는 CVE 보강 (WORKLOG 8장)
 - [x] `/v2` 화면, 공지 상세 API `/api/v2/notice`
-- [ ] `v2` 브랜치 push → Vercel 미리보기 배포에서 `/v2` 확인 (미리보기 환경에 환경변수가 없으면 500이 날 수 있다)
+- [x] `v2` 브랜치 push → Vercel 미리보기 배포에서 `/v2` 정상 표시 확인 (2026-12-18)
 - [ ] `main`에 병합 → 운영 배포
 - [ ] 병합 다음 날 `kisa_sync_runs`에 `trigger = cron` 기록 확인 (Hobby 플랜이라 08:00~08:59 KST 사이)
 - [ ] PRD-v2 미결 사항 결정: 기본 화면을 v2로 바꿀지(V2-Q1), KISA만 항목을 CVSS로 더 나눌지(V2-Q2)
