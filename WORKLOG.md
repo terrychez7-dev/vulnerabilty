@@ -426,3 +426,5 @@ KISA 공지 중 "웹·업무 애플리케이션"(미분류)이 265건(CISA 재�
 - 남은 미분류 189건 중 약 150건은 CISA 재공유이고, 나머지 약 40건은 WordPress·n8n·Metabase·DaouOffice처럼 실제 웹·업무 애플리케이션이다.
 - 타입 검사, 프로덕션 빌드 통과.
 - v1 규칙이 잘못 분류한 공지도 있다(예: Chrome·Zoom Workplace for Windows·TeamViewer·Acrobat이 제목의 "Windows" 때문에 서버 OS). 이번에는 고치지 않았다.
+
+운영 반영 (2026-12-22, 사용자 승인): PR #1을 `main`에 병합했고(`c1e11ce`), 운영 배포 `dpl_9x59NS2BM7D5ZXy2bNXGqSSPDy36`이 READY다. 저장된 공지 76건은 미리보기와 같은 목록으로 Supabase에서 `area`를 고쳤다. 반영 후 분포가 위 표의 "후"와 같고, `v2:reclassify` 미리보기를 다시 돌리면 바뀔 공지가 0건이다. 운영 `/v2?src=kisa`는 `200`이고 MS 정기 업데이트 공지가 서버 OS·가상화로 표시된다.
