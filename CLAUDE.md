@@ -36,6 +36,7 @@ CISA KEV(실제 악용 확인 취약점)를 수집해 인프라 영역별로 보
 - `components/Dashboard.tsx`: 화면
 - `supabase/migrations/001_kev_schema.sql`: 스키마와 RLS
 - `lib/v2/kisa.ts`: KISA 공지 수집·파싱 (RSS 먼저, 빈 구간만 목록 API). 점검은 `npm run v2:check`
+- `lib/v2/areas-kr.ts`: KISA 공지 영역 분류 (국내 제품 → v1 규칙 → 미분류 보완). 규칙을 바꾸면 `npm run v2:reclassify`(미리보기) → `-- --apply`(저장)
 - `lib/v2/sync.ts`, `lib/v2/merge.ts`: v2 동기화, KEV·KISA 병합과 우선순위
 - `supabase/migrations/002_v2_kisa.sql`: v2 테이블(`kisa_*`)
 

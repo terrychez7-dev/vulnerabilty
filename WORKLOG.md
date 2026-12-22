@@ -401,3 +401,28 @@ Supabase `sync_runs`를 읽기 키로 조회해 확인했다.
 - v2는 모두 `source = rss`로 RSS만으로 수집했고 보강 오류·대기는 0건이다. 실행 시간은 2~4초.
 - KEV는 1,863건, 최신 등재일 2026-12-18.
 - 한국어 요약은 여전히 0건이다. API 크레딧 충전을 기다린다.
+
+### 8.10 KISA 공지 영역 분류 보완 (2026-12-22)
+
+KISA 공지 중 "웹·업무 애플리케이션"(미분류)이 265건(CISA 재공유 약 150건 포함)이었다. 재공유를 뺀 미분류 공지의 벤더·제품을 보고 `lib/v2/areas-kr.ts` 규칙을 보완했다. v1 파일(`lib/areas.ts`)은 그대로다.
+
+- 국내 제품 규칙(`KR_RULES`)에 추가: 시큐브·사이버이메지네이션 D-Bridge(보안), 에스티이지 ITSM(운영 도구), 포시에스 OZ Report·엠투소프트 ERS(미들웨어), 보안인증·전자금융 클리닝 대상 SW(AnySign, TrustPKI, WGear)·SoftManager(단말).
+- 보완 규칙(`EXTRA_RULES`) 신설: v1 규칙이 미분류로 둔 공지에만 적용한다. 그래서 v1 규칙이 이미 맞힌 분류는 바뀌지 않는다. "MS n월 정기 보안 업데이트"(제목이 MS로 시작해 v1에 안 걸림), Samba·NTLM·Docker 등은 서버 OS, OpenSSL·Node.js·MongoDB·Db2 등은 미들웨어, Cisco 협업·Ruckus·HPE Networking은 네트워크, Splunk·ModSecurity는 보안, cPanel·iLO는 운영 도구, Notepad++·7-Zip·Zoom은 단말.
+- 저장된 공지에 새 규칙을 반영하는 `npm run v2:reclassify`를 추가했다. 기본은 미리보기(읽기 키만 사용), `-- --apply`일 때만 secret 키로 `kisa_notices.area`를 고친다. 새 공지는 동기화 때 자동으로 새 규칙이 적용된다.
+
+미리보기 결과 (운영 DB 490건, 아직 저장하지 않음): 76건이 바뀌고 모두 미분류에서 다른 영역으로 옮겨진다.
+
+| 영역 | 전 | 후 |
+|---|---|---|
+| 서버 OS·가상화 | 51 | 70 |
+| 네트워크·VPN·방화벽 | 51 | 57 |
+| 보안 솔루션·관리 콘솔 | 21 | 30 |
+| 운영·원격관리 도구 | 5 | 10 |
+| 미들웨어·서버 SW | 79 | 102 |
+| 백업·스토리지 | 8 | 8 |
+| 모바일·단말·브라우저 | 10 | 24 |
+| 웹·업무 애플리케이션 | 265 | 189 |
+
+- 남은 미분류 189건 중 약 150건은 CISA 재공유이고, 나머지 약 40건은 WordPress·n8n·Metabase·DaouOffice처럼 실제 웹·업무 애플리케이션이다.
+- 타입 검사, 프로덕션 빌드 통과.
+- v1 규칙이 잘못 분류한 공지도 있다(예: Chrome·Zoom Workplace for Windows·TeamViewer·Acrobat이 제목의 "Windows" 때문에 서버 OS). 이번에는 고치지 않았다.
